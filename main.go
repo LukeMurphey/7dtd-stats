@@ -82,13 +82,14 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 var (
-	titleStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("11"))
-	headStyle  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("14"))
-	dimStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
-	noteStyle  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("0")).Background(lipgloss.Color("11"))
-	barStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))
-	wrnStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
-	errStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
+	titleStyle  = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("11"))
+	headStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("14"))
+	dimStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
+	noteStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("0")).Background(lipgloss.Color("11"))
+	barStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))
+	wrnStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
+	errStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
+	borderStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
 )
 
 // fit truncates or pads s to exactly w display cells.
@@ -113,7 +114,10 @@ func (m *model) View() string {
 
 // Render draws the whole screen. It is separate from the model so it can be
 // tested and used for the --summary output.
-func Render(s *Stats, t *Tailer, dir, errMsg string, w, h int, now time.Time) string {
+func Render(s *Stats, t *Tailer, dir, errMsg string, outerW, outerH int, now time.Time) string {
+	// Everything inside the outer box is laid out in w x h cells. Borders take
+	// two columns, and two rows plus three separator rows.
+	w, h := outerW-2, outerH-5
 	var out []string
 
 	// Row 0: title and active zombie count.
@@ -148,22 +152,50 @@ func Render(s *Stats, t *Tailer, dir, errMsg string, w, h int, now time.Time) st
 
 	// Split the remaining rows between tables, chart and messages.
 	rest := h - 2
-	tableH := max(8, rest*35/100)
-	chartH := max(7, (rest-tableH)*55/100)
+	tableH := max(6, rest*40/100)
+	chartH := max(6, (rest-tableH)*55/100)
 	msgH := rest - tableH - chartH
 
+	// Three table columns separated by vertical bars; the last takes any
+	// leftover width so the row fills the box exactly.
 	colW := (w - 2) / 3
+	lastW := w - 2 - 2*colW
 	tables := [][]string{
 		table("Zombie kills", "Kills", s.ZombieKills, colW, tableH),
 		table("Player deaths", "Deaths", s.Deaths, colW, tableH),
-		table("Animal kills", "Kills", s.AnimalKills, colW, tableH),
+		table("Animal kills", "Kills", s.AnimalKills, lastW, tableH),
 	}
+	bar := borderStyle.Render("│")
+	var tableRows []string
 	for i := 0; i < tableH; i++ {
-		out = append(out, tables[0][i]+" "+tables[1][i]+" "+tables[2][i])
+		tableRows = append(tableRows, tables[0][i]+bar+tables[1][i]+bar+tables[2][i])
 	}
-	out = append(out, chart(s, w, chartH)...)
-	out = append(out, messages(s, now, w, msgH)...)
-	return strings.Join(out, "\n")
+
+	line := func(n int) string { return strings.Repeat("─", n) }
+	edge := func(l, mid, r string) string {
+		return borderStyle.Render(l + mid + r)
+	}
+	cols := func(j string) string { return line(colW) + j + line(colW) + j + line(lastW) }
+
+	var screen []string
+	screen = append(screen, edge("┌", line(w), "┐"))
+	for _, l := range out {
+		screen = append(screen, bar+l+bar)
+	}
+	screen = append(screen, edge("├", cols("┬"), "┤"))
+	for _, l := range tableRows {
+		screen = append(screen, bar+l+bar)
+	}
+	screen = append(screen, edge("├", cols("┴"), "┤"))
+	for _, l := range chart(s, w, chartH) {
+		screen = append(screen, bar+l+bar)
+	}
+	screen = append(screen, edge("├", line(w), "┤"))
+	for _, l := range messages(s, now, w, msgH) {
+		screen = append(screen, bar+l+bar)
+	}
+	screen = append(screen, edge("└", line(w), "┘"))
+	return strings.Join(screen, "\n")
 }
 
 func table(title, unit string, counts map[string]int, w, h int) []string {

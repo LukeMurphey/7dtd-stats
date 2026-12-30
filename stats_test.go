@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
 func TestParse(t *testing.T) {
@@ -76,8 +78,14 @@ func TestRenderSizes(t *testing.T) {
 	s := NewStats()
 	for _, size := range [][2]int{{80, 24}, {120, 30}, {200, 60}} {
 		out := Render(s, nil, "C:\\logs", "", size[0], size[1], time.Now())
-		if n := len(strings.Split(out, "\n")); n != size[1] {
-			t.Errorf("%dx%d: %d lines", size[0], size[1], n)
+		lines := strings.Split(out, "\n")
+		if len(lines) != size[1] {
+			t.Errorf("%dx%d: %d lines", size[0], size[1], len(lines))
+		}
+		for i, l := range lines {
+			if lw := lipgloss.Width(l); lw != size[0] {
+				t.Errorf("%dx%d: line %d is %d wide", size[0], size[1], i, lw)
+			}
 		}
 	}
 }
