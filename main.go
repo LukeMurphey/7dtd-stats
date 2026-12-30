@@ -86,7 +86,7 @@ var (
 	headStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("14"))
 	dimStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
 	noteStyle   = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("0")).Background(lipgloss.Color("11"))
-	barStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))
+	barStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("12"))
 	wrnStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
 	errStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
 	borderStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
